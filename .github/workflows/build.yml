@@ -44,6 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export USEFULLUCK_CI_TESTS=true
           setsid gradle --console=plain --no-configuration-cache --no-parallel runServer </dev/null >server-smoke.log 2>&1 &
           pid=$!
           cleanup() {
@@ -52,7 +53,7 @@ jobs:
           trap cleanup EXIT
           ready=0
           for ((i=0; i<120; i++)); do
-            if grep -Eq 'Done \([0-9.]+s\)!' server-smoke.log; then
+            if grep -Eq 'Done \([0-9.]+s\)!' server-smoke.log && grep -Fq 'USEFULLUCK_RUNTIME_TESTS_PASSED' server-smoke.log; then
               ready=1
               break
             fi
@@ -61,7 +62,7 @@ jobs:
           done
           if [[ "$ready" != 1 ]]; then
             cat server-smoke.log
-            echo "::error::Server did not reach ready state"
+            echo "::error::Server readiness or runtime assertions failed"
             exit 1
           fi
           python3 - <<'PY'

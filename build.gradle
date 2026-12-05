@@ -15,7 +15,7 @@ minecraft {
     mappings channel: 'official', version: '1.20.1'
     runs {
         configureEach { mods { usefulluck { source sourceSets.main } } }
-        server { workingDirectory project.file('run/server'); args '--nogui' }
+        server { workingDirectory project.file('run/server'); args '--nogui'; property 'usefulluck.ciTests', System.getenv('USEFULLUCK_CI_TESTS') ?: 'false' }
         client { workingDirectory project.file('run/client') }
     }
 }

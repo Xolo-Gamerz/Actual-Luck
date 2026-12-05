@@ -17,5 +17,6 @@ public final class UsefulLuck {
         registry.register(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());
         ChestLootRarityTransformer.register();
         DropLootHandler.register();
+        if (Boolean.getBoolean("usefulluck.ciTests")) net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(dev.xolo.usefulluck.loot.RuntimeLootChecks::run);
     }
 }
