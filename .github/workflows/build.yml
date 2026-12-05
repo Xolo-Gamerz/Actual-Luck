@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: useful-luck-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -23,34 +27,65 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
 
       # The repository tracks wrapper scripts/properties but not wrapper.jar.
       - name: Generate Gradle Wrapper
         run: gradle wrapper --gradle-version 9.2.1 --distribution-type bin
 
       - name: Build
-        run: ./gradlew --no-daemon clean build
+        run: ./gradlew build
 
       - name: Prepare dedicated server smoke test
         run: |
           mkdir -p run/server
           printf 'eula=true\n' > run/server/eula.txt
+          printf 'online-mode=true\nserver-ip=127.0.0.1\nserver-port=25565\nview-distance=2\nsimulation-distance=2\n' > run/server/server.properties
 
       - name: Verify dedicated server startup and Mixin application
         shell: bash
         run: |
-          set +e
-          timeout --signal=TERM --kill-after=15s 120s ./gradlew --no-daemon runServer > server-smoke.log 2>&1
-          status=$?
-          set -e
-          cat server-smoke.log
-
-          if grep -Fq "Done (" server-smoke.log && { [ "$status" -eq 0 ] || [ "$status" -eq 124 ]; }; then
-            echo "Dedicated server reached the ready state."
-            exit 0
+          set -euo pipefail
+          mkfifo server-input
+          exec 3<>server-input
+          setsid ./gradlew --console=plain --no-daemon runServer <server-input >server-smoke.log 2>&1 &
+          pid=$!
+          cleanup() {
+            kill -TERM -- "-$pid" 2>/dev/null || true
+            exec 3>&-
+            rm -f server-input
+          }
+          trap cleanup EXIT
+          ready=0
+          for ((i=0; i<120; i++)); do
+            if grep -Eq 'Done \([0-9.]+s\)!' server-smoke.log; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [[ "$ready" != 1 ]]; then
+            cat server-smoke.log
+            echo "::error::Server did not reach ready state"
+            exit 1
           fi
-
-          exit "$status"
+          printf 'stop\n' >&3
+          for ((i=0; i<20; i++)); do
+            if ! kill -0 "$pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          cat server-smoke.log
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "::error::Server did not shut down cleanly"
+            exit 1
+          fi
+          wait "$pid"
+          if grep -Ei 'InjectionError|MixinApplyError|MixinTransformerError|InvalidMixinException|not valid in current registry set' server-smoke.log; then
+            echo "::error::Mixin or loot registry failure"
+            exit 1
+          fi
 
       - name: Upload mod JAR
         uses: actions/upload-artifact@v4
