@@ -28,14 +28,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.8'
-
-      # The repository tracks wrapper scripts/properties but not wrapper.jar.
-      - name: Generate Gradle Wrapper
-        run: gradle wrapper --gradle-version 8.8 --distribution-type bin
+          gradle-version: '8.1.1'
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Build
-        run: ./gradlew build
+        run: gradle --no-configuration-cache --no-parallel build
 
       - name: Prepare dedicated server smoke test
         run: |
@@ -47,7 +44,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          setsid ./gradlew --console=plain --no-daemon runServer </dev/null >server-smoke.log 2>&1 &
+          setsid gradle --console=plain --no-configuration-cache --no-parallel runServer </dev/null >server-smoke.log 2>&1 &
           pid=$!
           cleanup() {
             kill -TERM -- "-$pid" 2>/dev/null || true
