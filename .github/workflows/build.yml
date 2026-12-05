@@ -111,7 +111,7 @@ jobs:
           fi
           wait "$pid"
           grep -Fq 'Stopping server' server-smoke.log || { echo '::error::Missing server shutdown marker'; exit 1; }
-          if grep -Ei 'InjectionError|MixinApplyError|MixinTransformerError|InvalidMixinException|not valid in current registry set' server-smoke.log; then
+          if grep -Ei 'InjectionError|MixinApplyError|MixinTransformerError|InvalidMixinException|not valid in current registry set|Missing metadata in pack mod:usefulluck|Missing data pack mod:usefulluck' server-smoke.log; then
             echo "::error::Mixin or loot registry failure"
             exit 1
           fi

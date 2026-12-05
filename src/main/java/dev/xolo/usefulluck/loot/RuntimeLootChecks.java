@@ -52,15 +52,64 @@ public final class RuntimeLootChecks {
         LootScaling.scaleContainerOutput(stacks, 201, 2, settings);
         check(stacks.size() == 2 && stacks.get(0).getCount() == 64 && stacks.get(1).getCount() == 1,
                 "capacity and unstackable protection");
+        // Use the actual vanilla block loot pipeline, including registered GLMs.
+        var player = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+        var attribute = player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.LUCK);
+        check(attribute != null, "fake player Luck attribute");
+        double originalLuck = attribute.getBaseValue();
+        try {
+            var diamond = net.minecraft.world.level.block.Blocks.DIAMOND_ORE.defaultBlockState();
+            var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+            var pick = new ItemStack(Items.DIAMOND_PICKAXE);
+            attribute.setBaseValue(0);
+            check(blockCount(level, player, diamond, pick, Items.DIAMOND) == 1, "vanilla ore baseline");
+            attribute.setBaseValue(10);
+            check(blockCount(level, player, diamond, pick, Items.DIAMOND) == 6, "registered ore modifier");
+            check(blockCount(level, player, stone, pick, Items.COBBLESTONE) == 1, "ordinary block exclusion");
+            var silk = pick.copy();
+            silk.enchant(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH, 1);
+            check(blockCount(level, player, diamond, silk, Items.DIAMOND_ORE) == 1, "Silk Touch exclusion");
+        } finally {
+            attribute.setBaseValue(originalLuck);
+        }
+
+        var rarityTable = event.getServer().getLootData().getLootTable(new net.minecraft.resources.ResourceLocation("usefulluck", "ci/rarity"));
+        var pools = ((dev.xolo.usefulluck.mixin.LootTableAccessor)(Object)rarityTable).usefulluck$getPools();
+        check(pools.size() == 1, "datapack loot table loaded");
+        var entries = ((dev.xolo.usefulluck.mixin.LootPoolAccessor)(Object)pools.get(0)).usefulluck$getEntries();
+        check(entries.length == 2, "datapack entries loaded");
+        var common = (dev.xolo.usefulluck.mixin.LootPoolSingletonContainerAccessor)(Object)entries[0];
+        var rare = (dev.xolo.usefulluck.mixin.LootPoolSingletonContainerAccessor)(Object)entries[1];
+        check(common.usefulluck$getWeight() == 100 && common.usefulluck$getQuality() == 0, "common weight unchanged");
+        check(rare.usefulluck$getWeight() == 1 && rare.usefulluck$getQuality() == 15, "rare quality bonus applied");
+
         for (int i = 0; i < 10000; i++) {
             var sample = new ObjectArrayList<ItemStack>();
             sample.add(new ItemStack(Items.DIAMOND, 64));
             LootScaling.scaleContainerOutput(sample, Float.MAX_VALUE, 27, settings);
-            check(sample.size() <= 27, "stack allocation bound");
+            check(sample.size() == 27, "exact bounded allocation");
+            check(sample.stream().mapToInt(ItemStack::getCount).sum() == 1728, "exact bounded quantity");
             for (var stack : sample) check(stack.getCount() <= stack.getMaxStackSize(), "stack size bound");
         }
         LoggerFactory.getLogger("UsefulLuck/CI").info("USEFULLUCK_RUNTIME_TESTS_PASSED in {} ms", (System.nanoTime()-start)/1000000);
     }
+    private static int blockCount(net.minecraft.server.level.ServerLevel level,
+            net.minecraft.world.entity.player.Player player,
+            net.minecraft.world.level.block.state.BlockState state, ItemStack tool,
+            net.minecraft.world.item.Item expected) {
+        var params = new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                .withParameter(LootContextParams.TOOL, tool)
+                .withParameter(LootContextParams.THIS_ENTITY, player);
+        var drops = state.getDrops(params);
+        int total = 0;
+        for (var item : drops) {
+            check(item.is(expected), "unexpected block drop");
+            total += item.getCount();
+        }
+        return total;
+    }
+
     private static void check(boolean condition, String message) {
         if (!condition) throw new IllegalStateException("Useful Luck runtime regression: " + message);
     }
