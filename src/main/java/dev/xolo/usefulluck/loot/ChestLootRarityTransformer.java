@@ -13,8 +13,8 @@ import net.minecraft.world.level.storage.loot.entries.CompositeEntryBase;
 import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
 import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.LootTableLoadEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.LootTableLoadEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,7 +22,7 @@ public final class ChestLootRarityTransformer {
     private static final Logger LOGGER = LoggerFactory.getLogger("UsefulLuck/Rarity");
 
     public static void register() {
-        NeoForge.EVENT_BUS.addListener(ChestLootRarityTransformer::onLootTableLoad);
+        MinecraftForge.EVENT_BUS.addListener(ChestLootRarityTransformer::onLootTableLoad);
     }
 
     private static void onLootTableLoad(LootTableLoadEvent event) {
@@ -50,15 +50,8 @@ public final class ChestLootRarityTransformer {
     }
 
     private static boolean isRarityEnabled(LootTable table, LuckConfig.Settings settings, String path) {
-        if (path.startsWith("spawners/ominous/trial_chamber/")
-                || path.endsWith("/items_to_drop_when_ominous")) {
-            return settings.enableOminousTrialSpawnerRarity();
-        }
-        if (path.startsWith("spawners/trial_chamber/")) {
-            return settings.enableTrialSpawnerRarity();
-        }
         if (table.getParamSet().equals(LootContextParamSets.CHEST)) return settings.enableChestRarity();
-        if (table.getParamSet().equals(LootContextParamSets.VAULT)) return settings.enableVaultRarity();
+        if (table.getParamSet().equals(LootContextParamSets.FISHING) || table.getParamSet().equals(LootContextParamSets.ARCHAEOLOGY)) return settings.enableChestRarity();
         if (table.getParamSet().equals(LootContextParamSets.ENTITY)) return settings.enableEntityRarity();
         return false;
     }
@@ -101,9 +94,9 @@ public final class ChestLootRarityTransformer {
 
         for (LootPoolEntryContainer entry : entries) {
             if (entry instanceof CompositeEntryBase composite) {
-                List<LootPoolEntryContainer> children =
+                LootPoolEntryContainer[] children =
                         ((CompositeEntryBaseAccessor) (Object) composite).usefulluck$getChildren();
-                changed += transformEntries(children, targetLuck, biasStrength, maxQualityBonus);
+                changed += transformEntries(java.util.Arrays.asList(children), targetLuck, biasStrength, maxQualityBonus);
             }
         }
 

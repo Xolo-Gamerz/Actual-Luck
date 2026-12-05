@@ -14,8 +14,8 @@ import java.util.List;
 
 public final class LootScaling {
 
-    private static int getMultiplier(float luck, LuckConfig.Settings settings) {
-        if (luck <= 0.0F || settings.quantityPerLuck() <= 0.0D) return 1;
+    static int getMultiplier(float luck, LuckConfig.Settings settings) {
+        if (!(luck > 0.0F) || settings.quantityPerLuck() <= 0.0D) return 1;
         double raw = 1.0D + Math.floor(luck * settings.quantityPerLuck());
         return (int) Math.min(settings.maxQuantityMultiplier(), raw);
     }
@@ -39,44 +39,10 @@ public final class LootScaling {
         scaleStacks(generated, multiplier, extraBudget);
     }
 
-    public static void scaleTrialSpawnerOutput(
-            ObjectArrayList<ItemStack> generated,
-            float luck,
-            LuckConfig.Settings settings
-    ) {
-        if (generated.isEmpty()) return;
+    public static void scaleOreOutput(ObjectArrayList<ItemStack> generated, float luck, LuckConfig.Settings settings) {
+        if (!settings.enableBlockQuantity() || generated.isEmpty()) return;
         int multiplier = getMultiplier(luck, settings);
-        if (multiplier <= 1) return;
-        scaleStacks(generated, multiplier, settings.maxAddedStacks());
-    }
-
-    /*
-     * Ominous Item Spawners dispense one selected stack per entity. Scale a
-     * copy of the one-item weighted-list entry; do not change its selection weight.
-     */
-    public static ItemStack scaleOminousDispensedStack(
-            ItemStack original,
-            float luck,
-            LuckConfig.Settings settings
-    ) {
-        ItemStack scaled = original.copy();
-        int multiplier = getMultiplier(luck, settings);
-        if (multiplier <= 1 || scaled.isEmpty() || scaled.getMaxStackSize() <= 1) return scaled;
-
-        long desiredCount = (long) scaled.getCount() * multiplier;
-        scaled.setCount((int) Math.min(desiredCount, scaled.getMaxStackSize()));
-        return scaled;
-    }
-
-    public static void scaleVaultOutput(
-            ObjectArrayList<ItemStack> generated,
-            float luck,
-            LuckConfig.Settings settings
-    ) {
-        if (!settings.enableVaultQuantity() || generated.isEmpty()) return;
-        int multiplier = getMultiplier(luck, settings);
-        if (multiplier <= 1) return;
-        scaleStacks(generated, multiplier, settings.maxAddedStacks());
+        if (multiplier > 1) scaleStacks(generated, multiplier, settings.maxAddedStacks());
     }
 
     public static void scaleItemEntities(

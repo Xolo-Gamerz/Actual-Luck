@@ -41,11 +41,4 @@ public abstract class LootTableGenerationMixin {
         LootGenerationState.clear();
     }
 
-    @Inject(method = "getRandomItems(Lnet/minecraft/world/level/storage/loot/LootParams;Lnet/minecraft/util/RandomSource;)Lit/unimi/dsi/fastutil/objects/ObjectArrayList;",
-            at = @At("RETURN"))
-    private void usefulluck$scaleVaultOutput(LootParams params, RandomSource random,
-                                             CallbackInfoReturnable<ObjectArrayList<ItemStack>> cir) {
-        if (!getParamSet().equals(LootContextParamSets.VAULT)) return;
-        LootScaling.scaleVaultOutput(cir.getReturnValue(), params.getLuck(), LuckConfig.getSettings());
-    }
 }

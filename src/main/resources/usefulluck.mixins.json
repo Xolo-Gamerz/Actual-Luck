@@ -1,17 +1,15 @@
 {
   "required": true,
-  "minVersion": "0.8.7",
+  "minVersion": "0.8",
   "package": "dev.xolo.usefulluck.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "usefulluck.refmap.json",
   "mixins": [
     "LootTableAccessor",
     "LootPoolAccessor",
     "LootPoolSingletonContainerAccessor",
     "CompositeEntryBaseAccessor",
-    "LootTableGenerationMixin",
-    "TrialSpawnerMixin",
-    "TrialSpawnerStateMixin",
-    "TrialSpawnerDataMixin"
+    "LootTableGenerationMixin"
   ],
   "injectors": {
     "defaultRequire": 1
