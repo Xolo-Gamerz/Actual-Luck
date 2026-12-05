@@ -9,5 +9,5 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 @Mixin(LootPool.class)
 public interface LootPoolAccessor {
     @Accessor("entries")
-    List<LootPoolEntryContainer> usefulluck$getEntries();
+    LootPoolEntryContainer[] usefulluck$getEntries();
 }

@@ -38,9 +38,9 @@ public final class ChestLootRarityTransformer {
         List<LootPool> pools = ((LootTableAccessor) (Object) table).usefulluck$getPools();
         int changed = 0;
         for (LootPool pool : pools) {
-            List<LootPoolEntryContainer> entries =
+            LootPoolEntryContainer[] entries =
                     ((LootPoolAccessor) (Object) pool).usefulluck$getEntries();
-            changed += transformEntries(entries, settings.rarityTargetLuck(),
+            changed += transformEntries(java.util.Arrays.asList(entries), settings.rarityTargetLuck(),
                     settings.rarityBiasStrength(), settings.maxQualityBonus());
         }
 
