@@ -66,6 +66,34 @@ public final class RuntimeLootChecks {
             attribute.setBaseValue(10);
             check(blockCount(level, player, diamond, pick, Items.DIAMOND) == 6, "registered ore modifier");
             check(blockCount(level, player, stone, pick, Items.COBBLESTONE) == 1, "ordinary block exclusion");
+            // Post real Forge drop events using deterministic captured loot.
+            var cow = net.minecraft.world.entity.EntityType.COW.create(level);
+            check(cow != null, "cow created");
+            var drops = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            drops.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 64, 0, new ItemStack(Items.LEATHER, 2)));
+            var source = level.damageSources().playerAttack(player);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                    new net.minecraftforge.event.entity.living.LivingDropsEvent(cow, source, drops, 0, true));
+            check(drops.stream().mapToInt(e -> e.getItem().getCount()).sum() == 12, "player-attributed mob drops");
+            drops.clear();
+            drops.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 64, 0, new ItemStack(Items.LEATHER, 2)));
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                    new net.minecraftforge.event.entity.living.LivingDropsEvent(cow, level.damageSources().generic(), drops, 0, false));
+            check(drops.stream().mapToInt(e -> e.getItem().getCount()).sum() == 2, "natural mob death exclusion");
+            boolean old = LuckConfig.ENABLE_ENTITY_QUANTITY.get();
+            try {
+                LuckConfig.ENABLE_ENTITY_QUANTITY.set(false);
+                drops.clear();
+                drops.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 64, 0, new ItemStack(Items.LEATHER, 2)));
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                        new net.minecraftforge.event.entity.living.LivingDropsEvent(cow, source, drops, 0, true));
+                check(drops.stream().mapToInt(e -> e.getItem().getCount()).sum() == 2, "disabled entity quantity");
+            } finally { LuckConfig.ENABLE_ENTITY_QUANTITY.set(old); }
+            old = LuckConfig.ENABLE_BLOCK_QUANTITY.get();
+            try {
+                LuckConfig.ENABLE_BLOCK_QUANTITY.set(false);
+                check(blockCount(level, player, diamond, pick, Items.DIAMOND) == 1, "disabled ore quantity");
+            } finally { LuckConfig.ENABLE_BLOCK_QUANTITY.set(old); }
             var silk = pick.copy();
             silk.enchant(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH, 1);
             check(blockCount(level, player, diamond, silk, Items.DIAMOND_ORE) == 1, "Silk Touch exclusion");
@@ -73,7 +101,19 @@ public final class RuntimeLootChecks {
             attribute.setBaseValue(originalLuck);
         }
 
-        var rarityTable = event.getServer().getLootData().getLootTable(new net.minecraft.resources.ResourceLocation("usefulluck", "ci/rarity"));
+        boolean oldChest = LuckConfig.ENABLE_CHEST_QUANTITY.get();
+        try {
+            LuckConfig.ENABLE_CHEST_QUANTITY.set(false);
+            var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
+                    .withLuck(201).create(LootContextParamSets.CHEST);
+            var chest = new SimpleContainer(27);
+            table.fill(chest, params, 12345L);
+            int total = 0;
+            for (int i = 0; i < chest.getContainerSize(); i++) total += chest.getItem(i).getCount();
+            check(total == 1, "disabled chest quantity");
+        } finally { LuckConfig.ENABLE_CHEST_QUANTITY.set(oldChest); }
+        for (String path : new String[]{"ci/rarity", "ci/fishing", "ci/archaeology"}) {
+        var rarityTable = event.getServer().getLootData().getLootTable(new net.minecraft.resources.ResourceLocation("usefulluck", path));
         var pools = ((dev.xolo.usefulluck.mixin.LootTableAccessor)(Object)rarityTable).usefulluck$getPools();
         check(pools.size() == 1, "datapack loot table loaded");
         var entries = ((dev.xolo.usefulluck.mixin.LootPoolAccessor)(Object)pools.get(0)).usefulluck$getEntries();
@@ -81,7 +121,8 @@ public final class RuntimeLootChecks {
         var common = (dev.xolo.usefulluck.mixin.LootPoolSingletonContainerAccessor)(Object)entries[0];
         var rare = (dev.xolo.usefulluck.mixin.LootPoolSingletonContainerAccessor)(Object)entries[1];
         check(common.usefulluck$getWeight() == 100 && common.usefulluck$getQuality() == 0, "common weight unchanged");
-        check(rare.usefulluck$getWeight() == 1 && rare.usefulluck$getQuality() == 15, "rare quality bonus applied");
+        check(rare.usefulluck$getWeight() == 1 && rare.usefulluck$getQuality() == 15, "rare quality bonus applied: " + path);
+        }
 
         for (int i = 0; i < 10000; i++) {
             var sample = new ObjectArrayList<ItemStack>();
