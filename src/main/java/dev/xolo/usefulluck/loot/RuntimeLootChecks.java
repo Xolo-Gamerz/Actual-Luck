@@ -80,30 +80,26 @@ public final class RuntimeLootChecks {
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                     new net.minecraftforge.event.entity.living.LivingDropsEvent(cow, level.damageSources().generic(), drops, 0, false));
             check(drops.stream().mapToInt(e -> e.getItem().getCount()).sum() == 2, "natural mob death exclusion");
-            boolean old = LuckConfig.ENABLE_ENTITY_QUANTITY.get();
-            try {
-                LuckConfig.ENABLE_ENTITY_QUANTITY.set(false);
+            try (var ignored = LuckConfig.overrideForCi(quantitySettings(settings, true, false, true))) {
                 drops.clear();
                 drops.add(new net.minecraft.world.entity.item.ItemEntity(level, 0, 64, 0, new ItemStack(Items.LEATHER, 2)));
                 net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
                         new net.minecraftforge.event.entity.living.LivingDropsEvent(cow, source, drops, 0, true));
                 check(drops.stream().mapToInt(e -> e.getItem().getCount()).sum() == 2, "disabled entity quantity");
-            } finally { LuckConfig.ENABLE_ENTITY_QUANTITY.set(old); }
-            old = LuckConfig.ENABLE_BLOCK_QUANTITY.get();
-            try {
-                LuckConfig.ENABLE_BLOCK_QUANTITY.set(false);
+            }
+            try (var ignored = LuckConfig.overrideForCi(quantitySettings(settings, true, true, false))) {
                 check(blockCount(level, player, diamond, pick, Items.DIAMOND) == 1, "disabled ore quantity");
-            } finally { LuckConfig.ENABLE_BLOCK_QUANTITY.set(old); }
+            }
             var silk = pick.copy();
             silk.enchant(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH, 1);
             check(blockCount(level, player, diamond, silk, Items.DIAMOND_ORE) == 1, "Silk Touch exclusion");
+        } catch (Exception e) {
+            throw new IllegalStateException("CI mob or ore checks failed", e);
         } finally {
             attribute.setBaseValue(originalLuck);
         }
 
-        boolean oldChest = LuckConfig.ENABLE_CHEST_QUANTITY.get();
-        try {
-            LuckConfig.ENABLE_CHEST_QUANTITY.set(false);
+        try (var ignored = LuckConfig.overrideForCi(quantitySettings(settings, false, true, true))) {
             var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, Vec3.ZERO)
                     .withLuck(201).create(LootContextParamSets.CHEST);
             var chest = new SimpleContainer(27);
@@ -111,7 +107,7 @@ public final class RuntimeLootChecks {
             int total = 0;
             for (int i = 0; i < chest.getContainerSize(); i++) total += chest.getItem(i).getCount();
             check(total == 1, "disabled chest quantity");
-        } finally { LuckConfig.ENABLE_CHEST_QUANTITY.set(oldChest); }
+        } catch (Exception e) { throw new IllegalStateException("CI chest config check failed", e); }
         for (String path : new String[]{"ci/rarity", "ci/fishing", "ci/archaeology"}) {
         var rarityTable = event.getServer().getLootData().getLootTable(new net.minecraft.resources.ResourceLocation("usefulluck", path));
         var pools = ((dev.xolo.usefulluck.mixin.LootTableAccessor)(Object)rarityTable).usefulluck$getPools();
@@ -133,6 +129,11 @@ public final class RuntimeLootChecks {
             for (var stack : sample) check(stack.getCount() <= stack.getMaxStackSize(), "stack size bound");
         }
         LoggerFactory.getLogger("UsefulLuck/CI").info("USEFULLUCK_RUNTIME_TESTS_PASSED in {} ms", (System.nanoTime()-start)/1000000);
+    }
+    private static LuckConfig.Settings quantitySettings(LuckConfig.Settings s, boolean chest, boolean entity, boolean block) {
+        return new LuckConfig.Settings(chest, entity, block, s.quantityPerLuck(), s.maxQuantityMultiplier(), s.maxAddedStacks(),
+                s.enableRarityBias(), s.enableChestRarity(), s.enableEntityRarity(), s.enableBlockRarity(),
+                s.rarityTargetLuck(), s.rarityBiasStrength(), s.maxQualityBonus());
     }
     private static int blockCount(net.minecraft.server.level.ServerLevel level,
             net.minecraft.world.entity.player.Player player,

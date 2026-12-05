@@ -67,7 +67,19 @@ public final class LuckConfig {
         SPEC = BUILDER.build();
     }
 
+    private static final ThreadLocal<Settings> CI_OVERRIDE = new ThreadLocal<>();
+
+    /** Scoped, in-memory test settings; never writes the watched TOML file. */
+    public static AutoCloseable overrideForCi(Settings settings) {
+        if (!Boolean.getBoolean("usefulluck.ciTests")) throw new IllegalStateException("CI only");
+        Settings previous = CI_OVERRIDE.get();
+        CI_OVERRIDE.set(java.util.Objects.requireNonNull(settings));
+        return () -> { if (previous == null) CI_OVERRIDE.remove(); else CI_OVERRIDE.set(previous); };
+    }
+
     public static Settings getSettings() {
+        Settings override = CI_OVERRIDE.get();
+        if (override != null) return override;
         if (!SPEC.isLoaded()) return DEFAULTS;
         return new Settings(
                 ENABLE_CHEST_QUANTITY.get(), ENABLE_ENTITY_QUANTITY.get(), ENABLE_BLOCK_QUANTITY.get(),
